@@ -1,0 +1,2997 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QuantumViz — Quantum Visual Simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #050810;
+    --bg2: #080d1a;
+    --bg3: #0d1428;
+    --panel: #0a1020;
+    --border: #1a2540;
+    --border2: #243060;
+    --cyan: #00e5ff;
+    --cyan2: #00b4d8;
+    --teal: #00ffc8;
+    --violet: #b06eff;
+    --pink: #ff4dd8;
+    --gold: #ffd166;
+    --white: #e8f0fe;
+    --muted: #6b7a99;
+    --success: #00ffa3;
+    --danger: #ff5277;
+    --glow-cyan: 0 0 20px rgba(0,229,255,0.4);
+    --glow-violet: 0 0 20px rgba(176,110,255,0.4);
+    --glow-teal: 0 0 20px rgba(0,255,200,0.4);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Outfit', sans-serif;
+    background: var(--bg);
+    color: var(--white);
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  /* Animated background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,255,0.03) 1px, transparent 1px);
+    background-size: 48px 48px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  body::after {
+    content: '';
+    position: fixed;
+    top: -50%;
+    left: -20%;
+    width: 60%;
+    height: 80%;
+    background: radial-gradient(ellipse, rgba(176,110,255,0.06) 0%, transparent 60%);
+    pointer-events: none;
+    z-index: 0;
+    animation: driftBg 18s ease-in-out infinite alternate;
+  }
+
+  @keyframes driftBg {
+    from { transform: translate(0,0) scale(1); }
+    to { transform: translate(10%,5%) scale(1.1); }
+  }
+
+  /* ─── Header ─────────────────────────────── */
+  header {
+    position: relative;
+    z-index: 10;
+    padding: 18px 40px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    background: rgba(5,8,16,0.8);
+    backdrop-filter: blur(12px);
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .logo-icon {
+    width: 36px; height: 36px;
+    border: 2px solid var(--cyan);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: var(--glow-cyan), inset 0 0 12px rgba(0,229,255,0.15);
+    animation: spinSlow 8s linear infinite;
+  }
+
+  .logo-icon svg { width: 18px; height: 18px; }
+
+  @keyframes spinSlow {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+
+  .logo-text {
+    font-family: 'Space Mono', monospace;
+    font-size: 1.1rem;
+    color: var(--cyan);
+    letter-spacing: 0.1em;
+  }
+
+  .logo-text span { color: var(--violet); }
+
+  .header-badges {
+    display: flex;
+    gap: 10px;
+  }
+
+  .badge {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.62rem;
+    padding: 4px 10px;
+    border-radius: 3px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .badge-cyan { border: 1px solid var(--cyan); color: var(--cyan); background: rgba(0,229,255,0.07); }
+  .badge-violet { border: 1px solid var(--violet); color: var(--violet); background: rgba(176,110,255,0.07); }
+  .badge-teal { border: 1px solid var(--teal); color: var(--teal); background: rgba(0,255,200,0.07); }
+
+  .profile-btn, .logout-btn {
+    padding: 8px 16px;
+    border: 1px solid var(--border);
+    background: rgba(10,16,32,0.6);
+    color: var(--white);
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.9rem;
+    transition: all 0.2s;
+    font-family: 'Outfit', sans-serif;
+  }
+
+  .profile-btn:hover, .logout-btn:hover {
+    border-color: var(--cyan);
+    color: var(--cyan);
+    background: rgba(0,229,255,0.1);
+  }
+
+  /* ─── Layout ─────────────────────────────── */
+  .app {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: 280px 1fr 300px;
+    grid-template-rows: auto 1fr;
+    gap: 0;
+    height: calc(100vh - 61px);
+  }
+
+  /* ─── Sidebar Left ─────────────────────────── */
+  .sidebar-left {
+    border-right: 1px solid var(--border);
+    padding: 20px 16px;
+    overflow-y: auto;
+    background: rgba(8,13,26,0.6);
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .sidebar-right {
+    border-left: 1px solid var(--border);
+    padding: 20px 16px;
+    overflow-y: auto;
+    background: rgba(8,13,26,0.6);
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  /* ─── Main Canvas ─────────────────────────── */
+  .main {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ─── Section Headers ─────────────────────── */
+  .sec-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.58rem;
+    letter-spacing: 0.2em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .sec-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* ─── Panel ───────────────────────────────── */
+  .panel {
+    background: rgba(10,16,32,0.8);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+  }
+
+  .panel-title {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--cyan);
+    letter-spacing: 0.1em;
+    margin-bottom: 12px;
+    text-transform: uppercase;
+  }
+
+  /* ─── Gate Buttons ────────────────────────── */
+  .gate-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+
+  .gate-btn {
+    background: rgba(0,229,255,0.06);
+    border: 1px solid var(--border2);
+    border-radius: 5px;
+    color: var(--white);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.78rem;
+    padding: 8px 4px;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+  }
+
+  .gate-btn:hover {
+    background: rgba(0,229,255,0.15);
+    border-color: var(--cyan);
+    box-shadow: var(--glow-cyan);
+    transform: translateY(-1px);
+  }
+
+  .gate-btn.active {
+    background: rgba(0,229,255,0.2);
+    border-color: var(--cyan);
+    color: var(--cyan);
+    box-shadow: var(--glow-cyan);
+  }
+
+  .gate-btn .gate-sym {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--cyan);
+  }
+
+  .gate-btn.violet .gate-sym { color: var(--violet); }
+  .gate-btn.violet:hover, .gate-btn.violet.active {
+    background: rgba(176,110,255,0.15);
+    border-color: var(--violet);
+    box-shadow: var(--glow-violet);
+  }
+
+  .gate-btn.teal .gate-sym { color: var(--teal); }
+  .gate-btn.teal:hover, .gate-btn.teal.active {
+    background: rgba(0,255,200,0.15);
+    border-color: var(--teal);
+    box-shadow: var(--glow-teal);
+  }
+
+  .gate-btn .gate-label {
+    font-size: 0.55rem;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+  }
+
+  /* ─── Circuit Builder ─────────────────────── */
+  .circuit-area {
+    background: rgba(10,16,32,0.8);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    flex: 1;
+  }
+
+  .circuit-wire {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    margin-bottom: 8px;
+    position: relative;
+  }
+
+  .wire-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--muted);
+    width: 24px;
+    flex-shrink: 0;
+  }
+
+  .wire-line {
+    flex: 1;
+    height: 2px;
+    background: linear-gradient(90deg, var(--border2), var(--border));
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0 8px;
+  }
+
+  .circuit-gate-chip {
+    background: rgba(0,229,255,0.12);
+    border: 1px solid var(--cyan);
+    border-radius: 4px;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.68rem;
+    color: var(--cyan);
+    padding: 3px 7px;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+    position: relative;
+    z-index: 2;
+  }
+
+  .circuit-gate-chip:hover { background: rgba(0,229,255,0.25); }
+  .circuit-gate-chip.violet-chip { background: rgba(176,110,255,0.12); border-color: var(--violet); color: var(--violet); }
+  .circuit-gate-chip.teal-chip { background: rgba(0,255,200,0.12); border-color: var(--teal); color: var(--teal); }
+
+  /* ─── Bloch Sphere ────────────────────────── */
+  .bloch-container {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    padding: 20px;
+  }
+
+  #blochCanvas {
+    border-radius: 50%;
+    cursor: grab;
+  }
+
+  #blochCanvas:active { cursor: grabbing; }
+
+  .bloch-overlay {
+    position: absolute;
+    top: 20px; left: 20px;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.62rem;
+    color: var(--muted);
+    line-height: 1.9;
+  }
+
+  .bloch-val { color: var(--cyan); }
+
+  /* ─── Tabs ────────────────────────────────── */
+  .tab-bar {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    background: rgba(8,13,26,0.9);
+    padding: 0 20px;
+  }
+
+  .tab {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: 12px 18px;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all 0.2s;
+  }
+
+  .tab:hover { color: var(--white); }
+  .tab.active { color: var(--cyan); border-bottom-color: var(--cyan); }
+
+  /* ─── Probability Chart ───────────────────── */
+  .chart-area {
+    padding: 20px;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  #probCanvas {
+    width: 100%;
+    height: 180px;
+  }
+
+  /* ─── State Vector Display ────────────────── */
+  .state-display {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.72rem;
+    line-height: 2;
+    padding: 12px;
+  }
+
+  .state-term {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+  }
+
+  .amp { color: var(--cyan); }
+  .ket { color: var(--violet); }
+
+  .amp-bar-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+
+  .amp-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.62rem;
+    color: var(--muted);
+    width: 30px;
+  }
+
+  .amp-bar-track {
+    flex: 1;
+    height: 8px;
+    background: rgba(255,255,255,0.05);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .amp-bar-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.4s cubic-bezier(.4,0,.2,1);
+  }
+
+  .amp-pct {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.6rem;
+    color: var(--white);
+    width: 36px;
+    text-align: right;
+  }
+
+  /* ─── Algo Selector ─────────────────────────── */
+  .algo-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .algo-btn {
+    background: rgba(176,110,255,0.06);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--white);
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.78rem;
+    padding: 10px 12px;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .algo-btn:hover {
+    background: rgba(176,110,255,0.14);
+    border-color: var(--violet);
+  }
+
+  .algo-btn.active {
+    background: rgba(176,110,255,0.18);
+    border-color: var(--violet);
+    box-shadow: var(--glow-violet);
+  }
+
+  .algo-btn .algo-icon { color: var(--violet); font-size: 0.9rem; }
+
+  /* ─── Run Button ────────────────────────────── */
+  .run-btn {
+    width: 100%;
+    background: linear-gradient(135deg, rgba(0,229,255,0.15), rgba(176,110,255,0.12));
+    border: 1px solid var(--cyan);
+    border-radius: 7px;
+    color: var(--cyan);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.1em;
+    padding: 12px;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .run-btn:hover {
+    background: linear-gradient(135deg, rgba(0,229,255,0.25), rgba(176,110,255,0.2));
+    box-shadow: var(--glow-cyan);
+    transform: translateY(-1px);
+  }
+
+  .run-btn:active { transform: translateY(0); }
+
+  /* ─── Controls ──────────────────────────────── */
+  .ctrl-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    gap: 8px;
+  }
+
+  .ctrl-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.62rem;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  input[type=range] {
+    -webkit-appearance: none;
+    flex: 1;
+    height: 4px;
+    background: var(--border2);
+    border-radius: 2px;
+    outline: none;
+  }
+
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--cyan);
+    cursor: pointer;
+    box-shadow: 0 0 8px rgba(0,229,255,0.5);
+  }
+
+  .val-display {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--cyan);
+    min-width: 36px;
+    text-align: right;
+  }
+
+  /* ─── Measurement Panel ─────────────────────── */
+  .measure-btn {
+    width: 100%;
+    background: linear-gradient(135deg, rgba(255,77,216,0.12), rgba(176,110,255,0.1));
+    border: 1px solid var(--pink);
+    border-radius: 7px;
+    color: var(--pink);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    padding: 10px;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: all 0.2s;
+    margin-bottom: 10px;
+  }
+
+  .measure-btn:hover {
+    background: linear-gradient(135deg, rgba(255,77,216,0.22), rgba(176,110,255,0.18));
+    box-shadow: 0 0 18px rgba(255,77,216,0.3);
+  }
+
+  .measurement-result {
+    font-family: 'Space Mono', monospace;
+    font-size: 1.4rem;
+    text-align: center;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: rgba(255,255,255,0.03);
+    letter-spacing: 0.15em;
+    transition: all 0.3s;
+  }
+
+  .meas-history {
+    margin-top: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .meas-chip {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.6rem;
+    padding: 2px 7px;
+    border-radius: 3px;
+    border: 1px solid var(--border2);
+    background: rgba(255,255,255,0.03);
+    color: var(--muted);
+    animation: fadeIn 0.2s;
+  }
+
+  .meas-chip.zero { border-color: var(--cyan); color: var(--cyan); background: rgba(0,229,255,0.08); }
+  .meas-chip.one { border-color: var(--violet); color: var(--violet); background: rgba(176,110,255,0.08); }
+
+  @keyframes fadeIn { from { opacity:0; transform: scale(0.8); } to { opacity:1; transform: scale(1); } }
+
+  /* ─── Circuit Tabs ──────────────────────────── */
+  .view-pane { display: none; flex-direction: column; height: 100%; }
+  .view-pane.active { display: flex; }
+
+  /* ─── Info pills ────────────────────────────── */
+  .info-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+
+  .info-pill {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .info-pill-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.55rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  .info-pill-val {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.85rem;
+    color: var(--cyan);
+  }
+
+  /* ─── Animation bar ──────────────────────── */
+  .anim-ctrl {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 20px;
+    border-top: 1px solid var(--border);
+    background: rgba(8,13,26,0.9);
+  }
+
+  .anim-btn {
+    background: transparent;
+    border: 1px solid var(--border2);
+    border-radius: 5px;
+    color: var(--muted);
+    font-size: 0.8rem;
+    padding: 5px 10px;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-family: 'Space Mono', monospace;
+  }
+
+  .anim-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+  .anim-btn.playing { border-color: var(--teal); color: var(--teal); }
+
+  .step-indicator {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.62rem;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+  }
+
+  .step-dots {
+    display: flex;
+    gap: 5px;
+    flex: 1;
+    justify-content: center;
+  }
+
+  .step-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--border2);
+    transition: all 0.3s;
+  }
+
+  .step-dot.active { background: var(--cyan); box-shadow: var(--glow-cyan); }
+  .step-dot.done { background: var(--teal); }
+
+  /* ─── Scrollbar ─────────────────────────────── */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--cyan); }
+
+  /* ─── Noise overlay ─────────────────────────── */
+  .noise {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 999;
+    opacity: 0.018;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /* ─── Responsive tweaks ─────────────────────── */
+  @media (max-width: 1100px) {
+    .app { grid-template-columns: 240px 1fr 260px; }
+  }
+
+  /* Spinner for running */
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+  .pulsing { animation: pulse 1s infinite; }
+
+  /* State highlight flash */
+  @keyframes resultFlash {
+    0% { box-shadow: 0 0 30px rgba(0,229,255,0.6); background: rgba(0,229,255,0.15); }
+    100% { box-shadow: none; background: rgba(255,255,255,0.03); }
+  }
+  .flash { animation: resultFlash 0.8s ease-out; }
+
+  .algo-desc {
+    font-size: 0.7rem;
+    color: var(--muted);
+    line-height: 1.5;
+    padding: 8px 10px;
+    border-left: 2px solid var(--violet);
+    background: rgba(176,110,255,0.05);
+    border-radius: 0 4px 4px 0;
+    margin-bottom: 12px;
+  }
+
+  .matrix-display {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.6rem;
+    color: var(--teal);
+    background: rgba(0,255,200,0.04);
+    border: 1px solid rgba(0,255,200,0.15);
+    border-radius: 5px;
+    padding: 8px;
+    margin-top: 6px;
+    line-height: 1.7;
+  }
+
+  .entangle-indicator {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.62rem;
+    padding: 6px 10px;
+    border-radius: 5px;
+    margin-top: 8px;
+  }
+
+  .entangled { border: 1px solid var(--gold); color: var(--gold); background: rgba(255,209,102,0.08); }
+  .not-entangled { border: 1px solid var(--border); color: var(--muted); background: transparent; }
+
+  .entangle-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  .separator {
+    height: 1px;
+    background: var(--border);
+    margin: 4px 0;
+  }
+
+  /* ─── Hybrid Runner Styles ────────────────── */
+  #hybridFlowCanvas {
+    display: block;
+    margin: auto;
+  }
+
+  .hybrid-flow-box {
+    display: inline-block;
+    padding: 12px 20px;
+    background: rgba(0,229,255,0.1);
+    border: 1px solid var(--cyan);
+    border-radius: 6px;
+    margin: 0 8px;
+    font-size: 0.7rem;
+    font-weight: 600;
+  }
+
+  .hybrid-flow-arrow {
+    display: inline-block;
+    color: var(--cyan);
+    margin: 0 8px;
+  }
+
+  /* ─── QML Studio Styles ───────────────────── */
+  #qmlCanvas {
+    display: block;
+    margin: auto;
+    cursor: grab;
+  }
+
+  #qmlCanvas:active {
+    cursor: grabbing;
+  }
+
+  #qmlHeatmapCanvas {
+    display: block;
+    margin: auto;
+  }
+
+  .qml-neuron {
+    position: relative;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 2px solid var(--cyan);
+    background: rgba(0,229,255,0.2);
+    margin: 0 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .qml-neuron:hover {
+    background: rgba(0,229,255,0.4);
+    box-shadow: var(--glow-cyan);
+  }
+
+  .qml-layer-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin: 0 20px;
+  }
+
+  .qml-layer-label {
+    font-size: 0.65rem;
+    color: var(--muted);
+    margin-bottom: 8px;
+    font-family: 'Space Mono', monospace;
+    text-transform: uppercase;
+  }
+
+  .qml-training-progress {
+    width: 100%;
+    height: 4px;
+    background: rgba(10,16,32,0.8);
+    border-radius: 2px;
+    border: 1px solid var(--border);
+    overflow: hidden;
+    margin-top: 8px;
+  }
+
+  .qml-training-progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--cyan), var(--teal), var(--success));
+    width: 0%;
+    transition: width 0.3s;
+    box-shadow: var(--glow-cyan);
+  }
+
+  .qml-loss-chart {
+    width: 100%;
+    height: 120px;
+    background: rgba(10,16,32,0.8);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    margin-top: 12px;
+  }
+
+  /* ─── Neural Network 3D Visualization ──────── */
+  .nn-layer {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .nn-node {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    margin: 6px 0;
+    border: 2px solid;
+    position: relative;
+  }
+
+  .nn-connection {
+    position: absolute;
+    stroke: var(--border);
+    stroke-width: 1;
+  }
+
+  .nn-active {
+    opacity: 0.8;
+  }
+
+  @keyframes pulse-glow {
+    0%, 100% { opacity: 0.3; }
+    50% { opacity: 1; }
+  }
+
+  .nn-pulse {
+    animation: pulse-glow 0.6s ease-in-out infinite;
+  }
+
+</style>
+</head>
+<body>
+<div class="noise"></div>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#00e5ff" stroke-width="2">
+        <circle cx="12" cy="12" r="10"/>
+        <ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(45 12 12)"/>
+        <circle cx="12" cy="12" r="2" fill="#00e5ff"/>
+      </svg>
+    </div>
+    <div>
+      <div class="logo-text">Quantum<span>Viz</span></div>
+    </div>
+  </div>
+  <div class="header-badges">
+    <div class="badge badge-cyan">Bloch Sphere</div>
+    <div class="badge badge-violet">Gate Composer</div>
+    <div class="badge badge-teal">Algorithm Runner</div>
+    <button class="profile-btn" onclick="showProfileModal()" title="View Profile">
+      <span id="userDisplayName">User</span>
+      <span style="margin-left: 8px;">👤</span>
+    </button>
+    <button class="logout-btn" onclick="handleLogout()" title="Sign Out">Logout</button>
+  </div>
+</header>
+
+<div class="app">
+
+  <!-- ─── LEFT SIDEBAR ─────────────────────── -->
+  <aside class="sidebar-left">
+    <div class="sec-label">Quantum Gates</div>
+
+    <div class="panel">
+      <div class="panel-title">Single-Qubit</div>
+      <div class="gate-grid" id="singleGateGrid">
+        <button class="gate-btn" onclick="applyGate('H')" title="Creates superposition">
+          <span class="gate-sym">H</span>
+          <span class="gate-label">Hadamard</span>
+        </button>
+        <button class="gate-btn" onclick="applyGate('X')">
+          <span class="gate-sym">X</span>
+          <span class="gate-label">Pauli-X</span>
+        </button>
+        <button class="gate-btn" onclick="applyGate('Y')">
+          <span class="gate-sym">Y</span>
+          <span class="gate-label">Pauli-Y</span>
+        </button>
+        <button class="gate-btn" onclick="applyGate('Z')">
+          <span class="gate-sym">Z</span>
+          <span class="gate-label">Pauli-Z</span>
+        </button>
+        <button class="gate-btn" onclick="applyGate('S')">
+          <span class="gate-sym">S</span>
+          <span class="gate-label">Phase</span>
+        </button>
+        <button class="gate-btn" onclick="applyGate('T')">
+          <span class="gate-sym">T</span>
+          <span class="gate-label">T-Gate</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">Rotation Gates</div>
+      <div class="ctrl-row">
+        <span class="ctrl-label">θ Angle</span>
+        <input type="range" id="thetaSlider" min="0" max="628" value="157" oninput="updateTheta(this.value)">
+        <span class="val-display" id="thetaVal">π/2</span>
+      </div>
+      <div class="gate-grid">
+        <button class="gate-btn violet" onclick="applyGate('Rx')">
+          <span class="gate-sym">Rx</span>
+          <span class="gate-label">X-Rot</span>
+        </button>
+        <button class="gate-btn violet" onclick="applyGate('Ry')">
+          <span class="gate-sym">Ry</span>
+          <span class="gate-label">Y-Rot</span>
+        </button>
+        <button class="gate-btn violet" onclick="applyGate('Rz')">
+          <span class="gate-sym">Rz</span>
+          <span class="gate-label">Z-Rot</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">Two-Qubit</div>
+      <div class="gate-grid">
+        <button class="gate-btn teal" onclick="applyGate('CNOT')" style="grid-column: span 2">
+          <span class="gate-sym">⊕</span>
+          <span class="gate-label">CNOT</span>
+        </button>
+        <button class="gate-btn teal" onclick="applyGate('CZ')">
+          <span class="gate-sym">CZ</span>
+          <span class="gate-label">C-Phase</span>
+        </button>
+        <button class="gate-btn teal" onclick="applyGate('SWAP')">
+          <span class="gate-sym">⇄</span>
+          <span class="gate-label">SWAP</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="separator"></div>
+
+    <div class="sec-label">Actions</div>
+
+    <button class="run-btn" onclick="runCircuit()">
+      <span>▶</span> Run Circuit
+    </button>
+
+    <button class="run-btn" style="border-color:var(--teal); color:var(--teal); background: linear-gradient(135deg, rgba(0,255,200,0.1), rgba(0,229,255,0.07));" onclick="resetState()">
+      <span>↺</span> Reset to |0⟩
+    </button>
+  </aside>
+
+  <!-- ─── MAIN CENTER ───────────────────────── -->
+  <main class="main">
+    <div class="tab-bar">
+      <div class="tab active" onclick="switchTab('bloch', this)">Bloch Sphere</div>
+      <div class="tab" onclick="switchTab('circuit', this)">Circuit Builder</div>
+      <div class="tab" onclick="switchTab('algo', this)">Algorithm Runner</div>
+      <div class="tab" onclick="switchTab('evolution', this)">State Evolution</div>
+      <div class="tab" onclick="switchTab('hybrid', this)">Hybrid Runner</div>
+      <div class="tab" onclick="switchTab('qml', this)">QML Studio</div>
+    </div>
+
+    <!-- Bloch Sphere Pane -->
+    <div id="pane-bloch" class="view-pane active">
+      <div class="bloch-container">
+        <div class="bloch-overlay">
+          <div>θ = <span class="bloch-val" id="bloch-theta">0.000</span></div>
+          <div>φ = <span class="bloch-val" id="bloch-phi">0.000</span></div>
+          <div>|α|² = <span class="bloch-val" id="bloch-p0">1.000</span></div>
+          <div>|β|² = <span class="bloch-val" id="bloch-p1">0.000</span></div>
+        </div>
+        <canvas id="blochCanvas" width="480" height="480"></canvas>
+      </div>
+
+      <div class="anim-ctrl">
+        <button class="anim-btn" id="playBtn" onclick="togglePlay()">▶ Play</button>
+        <button class="anim-btn" onclick="stepBack()">◀ Step</button>
+        <button class="anim-btn" onclick="stepForward()">▶ Step</button>
+        <div class="step-dots" id="stepDots"></div>
+        <span class="step-indicator" id="stepLabel">Step 0 / 0</span>
+        <button class="anim-btn" onclick="clearCircuit()" style="margin-left:auto;">⊗ Clear</button>
+      </div>
+    </div>
+
+    <!-- Circuit Builder Pane -->
+    <div id="pane-circuit" class="view-pane">
+      <div style="padding: 20px; flex:1; overflow-y:auto;">
+        <div class="sec-label">Drag &amp; Drop Circuit</div>
+        <div style="background: rgba(10,16,32,0.8); border:1px solid var(--border); border-radius:8px; padding:20px; margin-bottom:16px;">
+          <div style="font-size:0.72rem; color:var(--muted); margin-bottom:16px; font-family:'Space Mono',monospace;">
+            Click gates in the left panel to add them to the circuit. Click chips to remove them.
+          </div>
+
+          <div id="circuitQ0" class="circuit-wire">
+            <div class="wire-label">q₀</div>
+            <div class="wire-line" id="wire0">
+              <div style="position:absolute;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--cyan2),var(--border));opacity:0.4;top:50%;transform:translateY(-50%);"></div>
+            </div>
+          </div>
+          <div id="circuitQ1" class="circuit-wire">
+            <div class="wire-label">q₁</div>
+            <div class="wire-line" id="wire1">
+              <div style="position:absolute;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--violet),var(--border));opacity:0.4;top:50%;transform:translateY(-50%);"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="sec-label">Gate Matrix Preview</div>
+        <div id="matrixPreview" class="matrix-display">
+          Select a gate to view its unitary matrix…
+        </div>
+
+        <div class="sec-label" style="margin-top:16px;">Preset Circuits</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <button class="algo-btn" onclick="loadPreset('bell')">Bell State |Φ+⟩</button>
+          <button class="algo-btn" onclick="loadPreset('ghz')">GHZ Prep</button>
+          <button class="algo-btn" onclick="loadPreset('qft2')">QFT (n=2)</button>
+          <button class="algo-btn" onclick="loadPreset('superpos')">Superposition</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Algorithm Runner Pane -->
+    <div id="pane-algo" class="view-pane">
+      <div style="padding: 20px; flex:1; overflow-y:auto;">
+        <div class="sec-label">Select Algorithm</div>
+        <div class="algo-list" id="algoList">
+          <button class="algo-btn active" onclick="selectAlgo('deutsch', this)">
+            <span>Deutsch's Algorithm</span>
+            <span class="algo-icon">⚡</span>
+          </button>
+          <button class="algo-btn" onclick="selectAlgo('grover', this)">
+            <span>Grover's Search</span>
+            <span class="algo-icon">🔍</span>
+          </button>
+          <button class="algo-btn" onclick="selectAlgo('qft', this)">
+            <span>Quantum Fourier Transform</span>
+            <span class="algo-icon">∿</span>
+          </button>
+          <button class="algo-btn" onclick="selectAlgo('qpe', this)">
+            <span>Phase Estimation (QPE)</span>
+            <span class="algo-icon">φ</span>
+          </button>
+          <button class="algo-btn" onclick="selectAlgo('teleport', this)">
+            <span>Quantum Teleportation</span>
+            <span class="algo-icon">⟨ψ|</span>
+          </button>
+        </div>
+
+        <div style="margin-top:16px;" id="algoDesc">
+          <div class="algo-desc" id="algoDescText">
+            Deutsch's algorithm determines if a function f:{0,1}→{0,1} is constant or balanced in a single query using quantum superposition.
+          </div>
+          <canvas id="algoCanvas" width="600" height="200" style="width:100%;border:1px solid var(--border);border-radius:6px;background:rgba(10,16,32,0.8);"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- State Evolution Pane -->
+    <div id="pane-evolution" class="view-pane">
+      <div style="padding:20px;flex:1;overflow-y:auto;">
+        <div class="sec-label">State Vector Evolution</div>
+        <canvas id="evolutionCanvas" width="800" height="300" style="width:100%;border:1px solid var(--border);border-radius:8px;background:rgba(10,16,32,0.8);margin-bottom:16px;"></canvas>
+
+        <div class="sec-label">Measurement Probability Distribution</div>
+        <canvas id="probCanvas" width="800" height="160" style="width:100%;border:1px solid var(--border);border-radius:8px;background:rgba(10,16,32,0.8);"></canvas>
+
+        <div style="margin-top:16px;display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+          <div class="panel">
+            <div class="panel-title">Gate Log</div>
+            <div id="gateLog" style="font-family:'Space Mono',monospace;font-size:0.62rem;color:var(--muted);line-height:2;max-height:100px;overflow-y:auto;"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-title">Fidelity Trace</div>
+            <canvas id="fidelityCanvas" width="280" height="80" style="width:100%;"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Hybrid Runner Pane -->
+    <div id="pane-hybrid" class="view-pane">
+      <div style="padding: 20px; flex:1; overflow-y:auto;">
+        <div class="sec-label">Hybrid Quantum-Classical Execution</div>
+        
+        <div style="background: rgba(0,229,255,0.08); border:1px solid var(--cyan); border-radius:8px; padding:16px; margin-bottom:16px;">
+          <div style="font-size:0.75rem; color:var(--cyan); margin-bottom:12px; font-weight:600;">EXECUTION FLOW:</div>
+          <canvas id="hybridFlowCanvas" width="700" height="250" style="width:100%; background:rgba(10,16,32,0.9); border-radius:6px;"></canvas>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;">
+          <div class="panel">
+            <div class="panel-title">Classical Phase</div>
+            <div style="padding:12px;font-size:0.7rem;color:var(--white);">
+              <div style="margin-bottom:8px;">✓ Data Preprocessing</div>
+              <div style="margin-bottom:8px;">✓ Feature Encoding</div>
+              <div style="margin-bottom:8px;">✓ Gate Sequence Optimization</div>
+              <div id="classicalOps" style="color:var(--muted);font-family:'Space Mono',monospace;margin-top:8px;">-</div>
+            </div>
+          </div>
+          
+          <div class="panel">
+            <div class="panel-title">Quantum Phase</div>
+            <div style="padding:12px;font-size:0.7rem;color:var(--teal);">
+              <div style="margin-bottom:8px;">⚛ Quantum Circuit Execution</div>
+              <div style="margin-bottom:8px;">⚛ State Evolution</div>
+              <div style="margin-bottom:8px;">⚛ Measurement Sampling</div>
+              <div id="quantumOps" style="color:var(--muted);font-family:'Space Mono',monospace;margin-top:8px;">-</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="sec-label">Select Hybrid Algorithm</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;">
+          <button class="algo-btn active" onclick="selectHybridAlgo('vqe', this)">
+            <span>VQE (Variational)</span>
+            <span class="algo-icon">⚗️</span>
+          </button>
+          <button class="algo-btn" onclick="selectHybridAlgo('qaoa', this)">
+            <span>QAOA</span>
+            <span class="algo-icon">🔗</span>
+          </button>
+          <button class="algo-btn" onclick="selectHybridAlgo('qcnn', this)">
+            <span>Hybrid CNN</span>
+            <span class="algo-icon">🧠</span>
+          </button>
+          <button class="algo-btn" onclick="selectHybridAlgo('ansatz', this)">
+            <span>Ansatz Trainer</span>
+            <span class="algo-icon">📈</span>
+          </button>
+        </div>
+
+        <button class="run-btn" onclick="runHybridAlgorithm()" style="width:100%;padding:12px;">▶ Run Hybrid Execution</button>
+
+        <div style="margin-top:16px;" id="hybridMetrics">
+          <div class="sec-label">Performance Metrics</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+            <div class="info-pill">
+              <span class="info-pill-label">Classical Ops</span>
+              <span class="info-pill-val" id="classicalCount">0</span>
+            </div>
+            <div class="info-pill">
+              <span class="info-pill-label">Quantum Gates</span>
+              <span class="info-pill-val" id="quantumCount">0</span>
+            </div>
+            <div class="info-pill">
+              <span class="info-pill-label">Execution Time</span>
+              <span class="info-pill-val" id="execTime">0ms</span>
+            </div>
+            <div class="info-pill">
+              <span class="info-pill-label">Optimization</span>
+              <span class="info-pill-val" id="optLevel">0%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- QML Studio Pane -->
+    <div id="pane-qml" class="view-pane">
+      <div style="padding: 20px; flex:1; overflow-y:auto;">
+        <div class="sec-label">Quantum Machine Learning Studio</div>
+        
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;">
+          <button class="algo-btn active" onclick="selectQMLModel('qnn', this)">
+            <span>QNN</span>
+            <span class="algo-icon">🧠</span>
+          </button>
+          <button class="algo-btn" onclick="selectQMLModel('qcnn', this)">
+            <span>QCNN</span>
+            <span class="algo-icon">👁️</span>
+          </button>
+          <button class="algo-btn" onclick="selectQMLModel('qgan', this)">
+            <span>QGAN</span>
+            <span class="algo-icon">🎨</span>
+          </button>
+          <button class="algo-btn" onclick="selectQMLModel('qsvm', this)">
+            <span>QSVM</span>
+            <span class="algo-icon">📊</span>
+          </button>
+        </div>
+
+        <div style="background: rgba(176,110,255,0.08); border:1px solid var(--violet); border-radius:8px; padding:16px; margin-bottom:16px;">
+          <div style="font-size:0.75rem; color:var(--violet); margin-bottom:12px; font-weight:600;">3D NEURAL NETWORK ARCHITECTURE:</div>
+          <canvas id="qmlCanvas" width="700" height="400" style="width:100%; background:rgba(10,16,32,0.95); border-radius:6px; cursor:grab;"></canvas>
+          <div style="font-size:0.65rem; color:var(--muted); margin-top:8px; font-family:'Space Mono',monospace;">
+            Drag to rotate • Scroll to zoom • Click neurons to inspect
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;">
+          <div class="panel">
+            <div class="panel-title">Network Topology</div>
+            <div style="padding:12px;font-size:0.7rem;color:var(--white);" id="qmlTopology">
+              Input Qubits: 4<br>
+              Hidden Layers: 2<br>
+              Output Qubits: 2
+            </div>
+          </div>
+          
+          <div class="panel">
+            <div class="panel-title">Training Status</div>
+            <div style="padding:12px;font-size:0.7rem;">
+              <div style="margin-bottom:8px;">Epoch: <span id="qmlEpoch" style="color:var(--cyan);">0</span>/100</div>
+              <div style="margin-bottom:8px;">Loss: <span id="qmlLoss" style="color:var(--teal);">0.0000</span></div>
+              <div style="margin-bottom:8px;">Accuracy: <span id="qmlAcc" style="color:var(--success);">0%</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;">
+          <button class="run-btn" onclick="trainQMLModel()">📚 Train Model</button>
+          <button class="run-btn" onclick="visualizeQMLWeights()">🎨 Visualize Weights</button>
+        </div>
+
+        <div class="sec-label">Network Visualization Options</div>
+        <div style="display:flex;gap:8px;margin-bottom:16px;">
+          <label style="display:flex;align-items:center;gap:6px;font-size:0.75rem;cursor:pointer;">
+            <input type="checkbox" id="showLayerLabels" checked onchange="updateQMLViz()"> Layer Labels
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;font-size:0.75rem;cursor:pointer;">
+            <input type="checkbox" id="showWeightValues" checked onchange="updateQMLViz()"> Weight Values
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;font-size:0.75rem;cursor:pointer;">
+            <input type="checkbox" id="animateFlow" checked onchange="updateQMLViz()"> Animate Flow
+          </label>
+        </div>
+
+        <div style="background: rgba(0,255,200,0.08); border:1px solid var(--teal); border-radius:8px; padding:16px;">
+          <div class="sec-label" style="margin:0 0 12px 0;">Layer Heatmap</div>
+          <canvas id="qmlHeatmapCanvas" width="700" height="150" style="width:100%; background:rgba(10,16,32,0.9); border-radius:6px;"></canvas>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ─── RIGHT SIDEBAR ────────────────────── -->
+  <aside class="sidebar-right">
+    <div class="sec-label">Quantum State</div>
+
+    <div class="info-grid">
+      <div class="info-pill">
+        <span class="info-pill-label">Qubits</span>
+        <span class="info-pill-val" id="qubit-count">2</span>
+      </div>
+      <div class="info-pill">
+        <span class="info-pill-label">Dim</span>
+        <span class="info-pill-val" id="state-dim">4</span>
+      </div>
+      <div class="info-pill">
+        <span class="info-pill-label">Gates</span>
+        <span class="info-pill-val" id="gate-count">0</span>
+      </div>
+      <div class="info-pill">
+        <span class="info-pill-label">Depth</span>
+        <span class="info-pill-val" id="circuit-depth">0</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">State Vector |ψ⟩</div>
+      <div id="stateVectorDisplay"></div>
+      <div id="entangleIndicator" class="entangle-indicator not-entangled">
+        <div class="entangle-dot"></div>
+        <span id="entangleText">Product state</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">Measurement</div>
+      <button class="measure-btn" onclick="measureState()">⟨ψ|M|ψ⟩ Collapse</button>
+      <div class="measurement-result" id="measureResult">—</div>
+      <div class="meas-history" id="measHistory"></div>
+      <div style="margin-top:8px;font-family:'Space Mono',monospace;font-size:0.6rem;color:var(--muted);">
+        Shots: <span id="shotCount" style="color:var(--white);">0</span> &nbsp;|&nbsp;
+        <span id="shotStats" style="color:var(--teal);">|0⟩: 0% |1⟩: 0%</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">Probability Amplitudes</div>
+      <div id="ampBars"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">Custom Rotation</div>
+      <div class="ctrl-row">
+        <span class="ctrl-label">φ</span>
+        <input type="range" id="phiSlider" min="0" max="628" value="0" oninput="updatePhi(this.value)">
+        <span class="val-display" id="phiVal">0</span>
+      </div>
+      <div class="ctrl-row">
+        <span class="ctrl-label">θ</span>
+        <input type="range" id="theta2Slider" min="0" max="314" value="157" oninput="updateTheta2(this.value)">
+        <span class="val-display" id="theta2Val">π/2</span>
+      </div>
+      <button class="run-btn" style="font-size:0.65rem;padding:8px;" onclick="applyCustomRotation()">Apply |ψ(θ,φ)⟩</button>
+    </div>
+  </aside>
+</div>
+
+<script>
+// First check authentication before anything else
+function checkAuth() {
+    const currentUser = localStorage.getItem('currentUser');
+    if (!currentUser) {
+        window.location.href = 'index.html';
+        return false;
+    }
+    const user = JSON.parse(currentUser);
+    const userDisplay = document.getElementById('userDisplayName');
+    if (userDisplay) {
+        userDisplay.textContent = user.name.split(' ')[0];
+    }
+    return true;
+}
+
+// Check auth immediately
+if (!checkAuth()) {
+    throw new Error('Authentication failed');
+}
+
+// ═══════════════════════════════════════════════════════
+//  QUANTUM STATE ENGINE
+// ═══════════════════════════════════════════════════════
+
+const NUM_QUBITS = 2;
+const DIM = 4;
+
+// Complex number helpers
+const c = (re, im=0) => ({re, im});
+const cadd = (a,b) => c(a.re+b.re, a.im+b.im);
+const cmul = (a,b) => c(a.re*b.re - a.im*b.im, a.re*b.im + a.im*b.re);
+const cabs = a => Math.sqrt(a.re**2 + a.im**2);
+const cabs2 = a => a.re**2 + a.im**2;
+const cscale = (a,s) => c(a.re*s, a.im*s);
+const cexp = theta => c(Math.cos(theta), Math.sin(theta));
+const cneg = a => c(-a.re, -a.im);
+
+// State is a 4-element complex vector |00⟩, |01⟩, |10⟩, |11⟩
+let state = [c(1), c(0), c(0), c(0)];
+let circuitGates = []; // {gate, qubit, step}
+let currentStep = 0;
+let theta = Math.PI/2;
+let phi = 0;
+let theta2 = Math.PI/2;
+let measureHistory = [];
+let shots0 = 0, shots1 = 0;
+let isPlaying = false;
+let playInterval = null;
+let stateHistory = [];
+let currentAlgo = 'deutsch';
+
+// Bloch sphere orientation
+let blochRotX = 0.3, blochRotY = -0.5;
+let blochDragging = false;
+let lastMX = 0, lastMY = 0;
+
+// ─── Gate Matrices (2x2 as flat [a,b,c,d]) ───────────────
+
+const GATES = {
+  H:    [ c(1/Math.SQRT2), c(1/Math.SQRT2), c(1/Math.SQRT2), c(-1/Math.SQRT2) ],
+  X:    [ c(0), c(1), c(1), c(0) ],
+  Y:    [ c(0), c(0,-1), c(0,1), c(0) ],
+  Z:    [ c(1), c(0), c(0), c(-1) ],
+  S:    [ c(1), c(0), c(0), c(0,1) ],
+  T:    [ c(1), c(0), c(0), cexp(Math.PI/4) ],
+  I:    [ c(1), c(0), c(0), c(1) ],
+};
+
+function rxGate(t) {
+  const ct = Math.cos(t/2), st = Math.sin(t/2);
+  return [ c(ct), c(0,-st), c(0,-st), c(ct) ];
+}
+function ryGate(t) {
+  const ct = Math.cos(t/2), st = Math.sin(t/2);
+  return [ c(ct), c(-st), c(st), c(ct) ];
+}
+function rzGate(t) {
+  return [ cexp(-t/2), c(0), c(0), cexp(t/2) ];
+}
+
+// Apply single-qubit gate to qubit index (0 or 1) of 4-dim state
+function applySingleQubit(stIn, mat, qIdx) {
+  const out = [c(0),c(0),c(0),c(0)];
+  for (let i=0; i<4; i++) {
+    const bit = (i >> (1-qIdx)) & 1;
+    const flipped = i ^ (1 << (1-qIdx));
+    const a = mat[bit*2], b = mat[bit*2+1];
+    const row0 = i & ~(1 << (1-qIdx));
+    const row1 = i | (1 << (1-qIdx));
+    out[i] = cadd(cmul(mat[bit*2+0], stIn[row0 & ~(1<<(1-qIdx)) | (0<<(1-qIdx))]),
+                  cmul(mat[bit*2+1], stIn[row0 & ~(1<<(1-qIdx)) | (1<<(1-qIdx))]));
+  }
+  // cleaner approach
+  const r = [c(0),c(0),c(0),c(0)];
+  for (let combo=0; combo<2; combo++) { // combo = other qubit value
+    const idx0 = qIdx===0 ? (0<<1)|combo : combo<<1|0;
+    const idx1 = qIdx===0 ? (1<<1)|combo : combo<<1|1;
+    const a = stIn[idx0], b = stIn[idx1];
+    r[idx0] = cadd(cmul(mat[0], a), cmul(mat[1], b));
+    r[idx1] = cadd(cmul(mat[2], a), cmul(mat[3], b));
+  }
+  return r;
+}
+
+// CNOT: control=q0, target=q1
+function applyCNOT(stIn) {
+  const r = [...stIn];
+  // |10⟩ ↔ |11⟩ (indices 2,3)
+  r[2] = stIn[3];
+  r[3] = stIn[2];
+  return r;
+}
+
+function applyCZ(stIn) {
+  const r = [...stIn];
+  r[3] = cneg(stIn[3]);
+  return r;
+}
+
+function applySWAP(stIn) {
+  const r = [...stIn];
+  r[1] = stIn[2];
+  r[2] = stIn[1];
+  return r;
+}
+
+// ─── Apply gate to current state ─────────────────────────
+
+function applyGate(gateName) {
+  let newState;
+  const gateData = { gate: gateName, qubit: 0, step: circuitGates.length };
+
+  if (gateName === 'CNOT') {
+    newState = applyCNOT(state);
+    gateData.qubit = '0→1';
+  } else if (gateName === 'CZ') {
+    newState = applyCZ(state);
+    gateData.qubit = '0→1';
+  } else if (gateName === 'SWAP') {
+    newState = applySWAP(state);
+    gateData.qubit = '0,1';
+  } else {
+    let mat;
+    if (gateName === 'Rx') mat = rxGate(theta);
+    else if (gateName === 'Ry') mat = ryGate(theta);
+    else if (gateName === 'Rz') mat = rzGate(theta);
+    else mat = GATES[gateName];
+    newState = applySingleQubit(state, mat, 0);
+  }
+
+  stateHistory.push([...state]);
+  state = newState;
+  circuitGates.push(gateData);
+
+  updateAll();
+  flashGateBtn(gateName);
+  addToGateLog(gateName);
+  updateMatrixPreview(gateName);
+  renderCircuitWires();
+}
+
+function flashGateBtn(name) {
+  document.querySelectorAll('.gate-btn').forEach(b => b.classList.remove('active'));
+  // highlight briefly
+  setTimeout(() => document.querySelectorAll('.gate-btn').forEach(b => b.classList.remove('active')), 400);
+}
+
+function resetState() {
+  state = [c(1), c(0), c(0), c(0)];
+  circuitGates = [];
+  stateHistory = [];
+  currentStep = 0;
+  measureHistory = [];
+  shots0 = shots1 = 0;
+  document.getElementById('gateLog').innerHTML = '';
+  renderCircuitWires();
+  updateAll();
+}
+
+function clearCircuit() {
+  resetState();
+}
+
+// ─── Update all displays ──────────────────────────────────
+
+function updateAll() {
+  updateStateVector();
+  updateAmpBars();
+  updateBlochSphere();
+  updateProbCanvas();
+  updateInfoPills();
+  updateEntangleIndicator();
+  updateEvolutionCanvas();
+  updateShotStats();
+}
+
+function updateInfoPills() {
+  document.getElementById('gate-count').textContent = circuitGates.length;
+  document.getElementById('circuit-depth').textContent = circuitGates.length;
+}
+
+function updateStateVector() {
+  const labels = ['|00⟩','|01⟩','|10⟩','|11⟩'];
+  let html = '';
+  state.forEach((amp, i) => {
+    const p = cabs2(amp);
+    if (p > 0.0001) {
+      const re = amp.re.toFixed(3), im = amp.im.toFixed(3);
+      const sign = amp.im >= 0 ? '+' : '';
+      html += `<span class="state-term"><span class="amp">(${re}${sign}${im}i)</span><span class="ket">${labels[i]}</span></span> `;
+    }
+  });
+  document.getElementById('stateVectorDisplay').innerHTML =
+    `<div class="state-display">${html || '<span style="color:var(--muted)">—</span>'}</div>`;
+}
+
+function updateAmpBars() {
+  const labels = ['|00⟩','|01⟩','|10⟩','|11⟩'];
+  const colors = ['var(--cyan)','var(--violet)','var(--teal)','var(--pink)'];
+  let html = '';
+  state.forEach((amp, i) => {
+    const p = cabs2(amp) * 100;
+    html += `
+      <div class="amp-bar-row">
+        <span class="amp-label">${labels[i]}</span>
+        <div class="amp-bar-track">
+          <div class="amp-bar-fill" style="width:${p}%;background:${colors[i]};"></div>
+        </div>
+        <span class="amp-pct">${p.toFixed(1)}%</span>
+      </div>`;
+  });
+  document.getElementById('ampBars').innerHTML = html;
+}
+
+function updateEntangleIndicator() {
+  // Check if state is entangled by seeing if it's a product state
+  // For 2-qubit: |ψ⟩ = |α|²*|β|² consistent
+  const p00 = cabs2(state[0]), p01 = cabs2(state[1]);
+  const p10 = cabs2(state[2]), p11 = cabs2(state[3]);
+  const isEntangled = Math.abs(p00*p11 - p01*p10) > 0.01;
+
+  const el = document.getElementById('entangleIndicator');
+  el.className = 'entangle-indicator ' + (isEntangled ? 'entangled' : 'not-entangled');
+  document.getElementById('entangleText').textContent = isEntangled ? 'Entangled state!' : 'Product state';
+}
+
+function updateShotStats() {
+  const total = shots0 + shots1;
+  document.getElementById('shotCount').textContent = total;
+  const p0 = total ? (shots0/total*100).toFixed(1) : 0;
+  const p1 = total ? (shots1/total*100).toFixed(1) : 0;
+  document.getElementById('shotStats').textContent = `|0⟩: ${p0}% |1⟩: ${p1}%`;
+}
+
+// ─── Bloch Sphere ─────────────────────────────────────────
+
+const blochCanvas = document.getElementById('blochCanvas');
+const bctx = blochCanvas.getContext('2d');
+let blochAnimFrame = null;
+
+// Mouse drag for rotation
+blochCanvas.addEventListener('mousedown', e => {
+  blochDragging = true;
+  lastMX = e.clientX; lastMY = e.clientY;
+});
+window.addEventListener('mouseup', () => blochDragging = false);
+window.addEventListener('mousemove', e => {
+  if (!blochDragging) return;
+  blochRotY += (e.clientX - lastMX) * 0.01;
+  blochRotX += (e.clientY - lastMY) * 0.01;
+  lastMX = e.clientX; lastMY = e.clientY;
+  drawBloch();
+});
+
+function getBlochAngles() {
+  // From |ψ⟩ = α|0⟩ + β|1⟩ for qubit 0 (trace out qubit 1)
+  const rho00 = cabs2(state[0]) + cabs2(state[1]);
+  const rho11 = cabs2(state[2]) + cabs2(state[3]);
+  const rho01 = { re: state[0].re*state[2].re + state[0].im*state[2].im + state[1].re*state[3].re + state[1].im*state[3].im,
+                  im: state[0].re*state[2].im - state[0].im*state[2].re + state[1].re*state[3].im - state[1].im*state[3].re };
+  const theta_b = 2 * Math.acos(Math.min(1, Math.sqrt(rho00)));
+  const phi_b = Math.atan2(rho01.im, rho01.re);
+  return { theta_b, phi_b };
+}
+
+function updateBlochSphere() {
+  const { theta_b, phi_b } = getBlochAngles();
+  document.getElementById('bloch-theta').textContent = theta_b.toFixed(3);
+  document.getElementById('bloch-phi').textContent = phi_b.toFixed(3);
+  document.getElementById('bloch-p0').textContent = (Math.cos(theta_b/2)**2).toFixed(3);
+  document.getElementById('bloch-p1').textContent = (Math.sin(theta_b/2)**2).toFixed(3);
+  drawBloch();
+}
+
+function project3D(x, y, z, rx, ry) {
+  // Rotate around Y then X
+  const cosY = Math.cos(ry), sinY = Math.sin(ry);
+  const x1 = x*cosY + z*sinY, z1 = -x*sinY + z*cosY;
+  const cosX = Math.cos(rx), sinX = Math.sin(rx);
+  const y1 = y*cosX - z1*sinX, z2 = y*sinX + z1*cosX;
+  return { sx: x1, sy: y1, depth: z2 };
+}
+
+function to2D(sx, sy, cx, cy, r) {
+  return { x: cx + sx*r, y: cy - sy*r };
+}
+
+function drawBloch() {
+  const W = blochCanvas.width, H = blochCanvas.height;
+  const cx = W/2, cy = H/2, R = 190;
+  bctx.clearRect(0,0,W,H);
+
+  // Background glow
+  const grad = bctx.createRadialGradient(cx,cy,0,cx,cy,R*1.2);
+  grad.addColorStop(0, 'rgba(0,229,255,0.04)');
+  grad.addColorStop(0.6, 'rgba(176,110,255,0.03)');
+  grad.addColorStop(1, 'transparent');
+  bctx.fillStyle = grad;
+  bctx.fillRect(0,0,W,H);
+
+  const rx = blochRotX, ry = blochRotY;
+
+  // ── Draw sphere outline ──
+  bctx.beginPath();
+  bctx.arc(cx, cy, R, 0, Math.PI*2);
+  bctx.strokeStyle = 'rgba(0,229,255,0.12)';
+  bctx.lineWidth = 1;
+  bctx.stroke();
+
+  // ── Draw latitude circles ──
+  for (let lat = -60; lat <= 60; lat += 30) {
+    const y3 = Math.sin(lat*Math.PI/180);
+    const r3 = Math.cos(lat*Math.PI/180);
+    bctx.beginPath();
+    const steps = 60;
+    for (let i=0; i<=steps; i++) {
+      const ang = (i/steps)*Math.PI*2;
+      const x3 = r3*Math.cos(ang), z3 = r3*Math.sin(ang);
+      const p = project3D(x3,y3,z3,rx,ry);
+      const pt = to2D(p.sx,p.sy,cx,cy,R);
+      if (i===0) bctx.moveTo(pt.x,pt.y);
+      else bctx.lineTo(pt.x,pt.y);
+    }
+    bctx.strokeStyle = 'rgba(0,229,255,0.07)';
+    bctx.lineWidth = 0.5;
+    bctx.stroke();
+  }
+
+  // ── Draw longitude lines ──
+  for (let lon = 0; lon < 180; lon += 30) {
+    const rad = lon*Math.PI/180;
+    bctx.beginPath();
+    const steps = 60;
+    for (let i=0; i<=steps; i++) {
+      const lat2 = (i/steps)*Math.PI*2 - Math.PI;
+      const x3 = Math.cos(lat2)*Math.cos(rad);
+      const y3 = Math.sin(lat2);
+      const z3 = Math.cos(lat2)*Math.sin(rad);
+      const p = project3D(x3,y3,z3,rx,ry);
+      const pt = to2D(p.sx,p.sy,cx,cy,R);
+      if (i===0) bctx.moveTo(pt.x,pt.y);
+      else bctx.lineTo(pt.x,pt.y);
+    }
+    bctx.strokeStyle = 'rgba(176,110,255,0.07)';
+    bctx.lineWidth = 0.5;
+    bctx.stroke();
+  }
+
+  // ── Axes ──
+  const axes = [
+    { dir: [1,0,0], neg: [-1,0,0], label: '+x', neg_label: '-x', col: 'rgba(0,229,255,0.6)' },
+    { dir: [0,1,0], neg: [0,-1,0], label: '+z', neg_label: '-z', col: 'rgba(0,255,200,0.6)' },
+    { dir: [0,0,1], neg: [0,0,-1], label: '+y', neg_label: '-y', col: 'rgba(176,110,255,0.6)' },
+  ];
+
+  axes.forEach(ax => {
+    const p1 = project3D(...ax.dir, rx, ry);
+    const p2 = project3D(...ax.neg, rx, ry);
+    const a = to2D(p1.sx,p1.sy,cx,cy,R*1.05);
+    const b = to2D(p2.sx,p2.sy,cx,cy,R*1.05);
+    bctx.beginPath();
+    bctx.moveTo(b.x,b.y); bctx.lineTo(a.x,a.y);
+    bctx.strokeStyle = ax.col;
+    bctx.lineWidth = 1;
+    bctx.setLineDash([4,4]);
+    bctx.stroke();
+    bctx.setLineDash([]);
+    bctx.fillStyle = ax.col;
+    bctx.font = '11px Space Mono, monospace';
+    bctx.fillText(ax.label, a.x+4, a.y+4);
+    bctx.fillStyle = 'rgba(107,122,153,0.6)';
+    bctx.fillText(ax.neg_label, b.x+4, b.y+4);
+  });
+
+  // Axis labels |0⟩ |1⟩
+  const top = project3D(0,1,0,rx,ry), bottom = project3D(0,-1,0,rx,ry);
+  const tp = to2D(top.sx,top.sy,cx,cy,R);
+  const bp = to2D(bottom.sx,bottom.sy,cx,cy,R);
+  bctx.fillStyle = 'rgba(0,255,200,0.9)';
+  bctx.font = 'bold 13px Space Mono, monospace';
+  bctx.fillText('|0⟩', tp.x-12, tp.y-10);
+  bctx.fillStyle = 'rgba(0,255,200,0.6)';
+  bctx.fillText('|1⟩', bp.x-10, bp.y+18);
+
+  // ── Draw state vector ──
+  const { theta_b, phi_b } = getBlochAngles();
+  const sx_3 = Math.sin(theta_b)*Math.cos(phi_b);
+  const sy_3 = Math.cos(theta_b);
+  const sz_3 = Math.sin(theta_b)*Math.sin(phi_b);
+
+  const sv = project3D(sx_3, sy_3, sz_3, rx, ry);
+  const sp = to2D(sv.sx, sv.sy, cx, cy, R);
+
+  // Trail from previous states
+  if (stateHistory.length > 1) {
+    bctx.beginPath();
+    stateHistory.slice(-20).forEach((hs, i) => {
+      const rho00h = cabs2(hs[0]) + cabs2(hs[1]);
+      const th = 2 * Math.acos(Math.min(1, Math.sqrt(rho00h)));
+      const rho01h = { re: hs[0].re*hs[2].re + hs[0].im*hs[2].im, im: hs[0].re*hs[2].im - hs[0].im*hs[2].re };
+      const ph = Math.atan2(rho01h.im, rho01h.re);
+      const hx = Math.sin(th)*Math.cos(ph);
+      const hy = Math.cos(th);
+      const hz = Math.sin(th)*Math.sin(ph);
+      const hp = project3D(hx,hy,hz,rx,ry);
+      const hpp = to2D(hp.sx,hp.sy,cx,cy,R);
+      if (i===0) bctx.moveTo(hpp.x,hpp.y);
+      else bctx.lineTo(hpp.x,hpp.y);
+    });
+    bctx.strokeStyle = 'rgba(0,229,255,0.25)';
+    bctx.lineWidth = 1;
+    bctx.stroke();
+  }
+
+  // Arrow stem
+  bctx.beginPath();
+  bctx.moveTo(cx, cy);
+  bctx.lineTo(sp.x, sp.y);
+  const arrowGrad = bctx.createLinearGradient(cx,cy,sp.x,sp.y);
+  arrowGrad.addColorStop(0, 'rgba(0,229,255,0.4)');
+  arrowGrad.addColorStop(1, 'rgba(0,229,255,1)');
+  bctx.strokeStyle = arrowGrad;
+  bctx.lineWidth = 2.5;
+  bctx.stroke();
+
+  // Arrowhead
+  const angle = Math.atan2(sp.y-cy, sp.x-cx);
+  bctx.beginPath();
+  bctx.moveTo(sp.x, sp.y);
+  bctx.lineTo(sp.x - 12*Math.cos(angle-0.4), sp.y - 12*Math.sin(angle-0.4));
+  bctx.lineTo(sp.x - 12*Math.cos(angle+0.4), sp.y - 12*Math.sin(angle+0.4));
+  bctx.closePath();
+  bctx.fillStyle = 'var(--cyan)';
+  bctx.fill();
+
+  // Glow at tip
+  const glowG = bctx.createRadialGradient(sp.x,sp.y,0,sp.x,sp.y,18);
+  glowG.addColorStop(0, 'rgba(0,229,255,0.6)');
+  glowG.addColorStop(1, 'transparent');
+  bctx.fillStyle = glowG;
+  bctx.beginPath();
+  bctx.arc(sp.x,sp.y,18,0,Math.PI*2);
+  bctx.fill();
+
+  // Center dot
+  bctx.beginPath();
+  bctx.arc(cx,cy,4,0,Math.PI*2);
+  bctx.fillStyle = 'rgba(255,255,255,0.4)';
+  bctx.fill();
+}
+
+// ─── Probability Canvas ───────────────────────────────────
+
+function updateProbCanvas() {
+  const canvas = document.getElementById('probCanvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0,0,W,H);
+
+  const labels = ['|00⟩','|01⟩','|10⟩','|11⟩'];
+  const colors = ['#00e5ff','#b06eff','#00ffc8','#ff4dd8'];
+  const probs = state.map(cabs2);
+  const barW = W/DIM * 0.55;
+  const gap = W/DIM;
+
+  // Grid lines
+  ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+  ctx.lineWidth = 1;
+  [0.25, 0.5, 0.75, 1.0].forEach(p => {
+    const y = H - 30 - (H-50)*p;
+    ctx.beginPath(); ctx.moveTo(40, y); ctx.lineTo(W-10, y); ctx.stroke();
+    ctx.fillStyle = 'rgba(107,122,153,0.6)';
+    ctx.font = '9px Space Mono';
+    ctx.fillText((p*100).toFixed(0)+'%', 4, y+3);
+  });
+
+  probs.forEach((p, i) => {
+    const x = gap*i + gap*0.22;
+    const barH = (H-50)*p;
+    const y = H-30 - barH;
+
+    const g = ctx.createLinearGradient(x, y, x, H-30);
+    g.addColorStop(0, colors[i]);
+    g.addColorStop(1, colors[i]+'44');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.roundRect(x, y, barW, barH, [3,3,0,0]);
+    ctx.fill();
+
+    // Glow
+    ctx.shadowColor = colors[i];
+    ctx.shadowBlur = 8;
+    ctx.strokeStyle = colors[i];
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(x, y, barW, barH, [3,3,0,0]);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // Label
+    ctx.fillStyle = colors[i];
+    ctx.font = '10px Space Mono';
+    ctx.textAlign = 'center';
+    ctx.fillText(labels[i], x + barW/2, H-12);
+    ctx.fillStyle = '#e8f0fe';
+    ctx.font = 'bold 9px Space Mono';
+    ctx.fillText((p*100).toFixed(1)+'%', x+barW/2, Math.max(y-4, 10));
+  });
+  ctx.textAlign = 'left';
+}
+
+// ─── Evolution Canvas ────────────────────────────────────
+
+function updateEvolutionCanvas() {
+  const canvas = document.getElementById('evolutionCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0,0,W,H);
+
+  const history = [...stateHistory, state];
+  if (history.length < 2) {
+    ctx.fillStyle = 'rgba(107,122,153,0.4)';
+    ctx.font = '12px Space Mono';
+    ctx.textAlign = 'center';
+    ctx.fillText('Apply gates to see state evolution…', W/2, H/2);
+    return;
+  }
+
+  const colors = ['#00e5ff','#b06eff','#00ffc8','#ff4dd8'];
+  const labels = ['|00⟩','|01⟩','|10⟩','|11⟩'];
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+  ctx.lineWidth = 1;
+  for (let g=0; g<=4; g++) {
+    const y = (g/4)*(H-30) + 10;
+    ctx.beginPath(); ctx.moveTo(40,y); ctx.lineTo(W-10,y); ctx.stroke();
+    ctx.fillStyle = 'rgba(107,122,153,0.5)';
+    ctx.font = '8px Space Mono';
+    ctx.fillText((100-(g*25))+'%', 2, y+3);
+  }
+
+  // Draw step markers
+  const N = history.length;
+  const xStep = (W-60) / Math.max(N-1,1);
+
+  // Draw all 4 basis probability traces
+  colors.forEach((col, bi) => {
+    ctx.beginPath();
+    history.forEach((hs, t) => {
+      const x = 40 + t * xStep;
+      const p = cabs2(hs[bi]);
+      const y = H - 25 - p * (H-45);
+      if (t===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    });
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 2;
+    ctx.shadowColor = col;
+    ctx.shadowBlur = 4;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // Dots
+    history.forEach((hs, t) => {
+      const x = 40 + t * xStep;
+      const p = cabs2(hs[bi]);
+      const y = H - 25 - p * (H-45);
+      ctx.beginPath();
+      ctx.arc(x,y,3,0,Math.PI*2);
+      ctx.fillStyle = col;
+      ctx.fill();
+    });
+  });
+
+  // Step labels
+  circuitGates.forEach((g, i) => {
+    const x = 40 + (i+1)*xStep;
+    ctx.fillStyle = 'rgba(107,122,153,0.7)';
+    ctx.font = '9px Space Mono';
+    ctx.textAlign = 'center';
+    ctx.fillText(g.gate, x, H-5);
+    ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([2,4]);
+    ctx.beginPath(); ctx.moveTo(x,14); ctx.lineTo(x,H-20); ctx.stroke();
+    ctx.setLineDash([]);
+  });
+
+  // Legend
+  colors.forEach((col, i) => {
+    ctx.fillStyle = col;
+    ctx.fillRect(48+i*55, 12, 8, 8);
+    ctx.fillStyle = 'rgba(232,240,254,0.6)';
+    ctx.font = '9px Space Mono';
+    ctx.textAlign = 'left';
+    ctx.fillText(labels[i], 60+i*55, 20);
+  });
+}
+
+// ─── Fidelity trace ─────────────────────────────────────
+
+function updateFidelityCanvas() {
+  const canvas = document.getElementById('fidelityCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0,0,W,H);
+  // fidelity = |⟨ψ_0|ψ⟩|² = |state[0]|²
+  const history = [...stateHistory, state];
+  if (history.length < 2) return;
+  ctx.beginPath();
+  history.forEach((hs, t) => {
+    const x = t/(history.length-1) * W;
+    const f = cabs2(hs[0]);
+    const y = H - f*H;
+    if (t===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+  });
+  ctx.strokeStyle = 'var(--teal)';
+  ctx.lineWidth = 2;
+  ctx.shadowColor = 'var(--teal)';
+  ctx.shadowBlur = 6;
+  ctx.stroke();
+}
+
+// ─── Measurement ─────────────────────────────────────────
+
+function measureState() {
+  const probs = state.map(cabs2);
+  const r = Math.random();
+  let cumulative = 0;
+  let outcome = 0;
+  for (let i=0; i<DIM; i++) {
+    cumulative += probs[i];
+    if (r <= cumulative) { outcome = i; break; }
+  }
+  const labels = ['|00⟩','|01⟩','|10⟩','|11⟩'];
+  const colors = ['var(--cyan)','var(--violet)','var(--teal)','var(--pink)'];
+
+  // Collapse state
+  const newState = [c(0),c(0),c(0),c(0)];
+  newState[outcome] = c(1);
+  stateHistory.push([...state]);
+  state = newState;
+
+  const el = document.getElementById('measureResult');
+  el.textContent = labels[outcome];
+  el.style.color = colors[outcome];
+  el.classList.remove('flash');
+  void el.offsetWidth;
+  el.classList.add('flash');
+
+  // History chips
+  measureHistory.push(outcome);
+  if (measureHistory.length > 30) measureHistory.shift();
+  const hist = document.getElementById('measHistory');
+  hist.innerHTML = measureHistory.map(o =>
+    `<span class="meas-chip ${o===0?'zero':'one'}">${labels[o]}</span>`
+  ).join('');
+
+  // Stats (simplified for q0 only)
+  shots0 += (outcome < 2) ? 1 : 0;
+  shots1 += (outcome >= 2) ? 1 : 0;
+
+  updateAll();
+}
+
+// ─── Gate Log ────────────────────────────────────────────
+
+function addToGateLog(name) {
+  const log = document.getElementById('gateLog');
+  const colors = { H:'var(--cyan)',X:'var(--cyan)',Y:'var(--cyan)',Z:'var(--cyan)',
+    S:'var(--cyan)',T:'var(--cyan)',Rx:'var(--violet)',Ry:'var(--violet)',Rz:'var(--violet)',
+    CNOT:'var(--teal)',CZ:'var(--teal)',SWAP:'var(--teal)' };
+  const line = document.createElement('div');
+  line.style.color = colors[name] || 'var(--white)';
+  const idx = circuitGates.length;
+  line.textContent = `${idx}. ${name} applied`;
+  log.appendChild(line);
+  log.scrollTop = log.scrollHeight;
+  updateStepDots();
+}
+
+function updateStepDots() {
+  const container = document.getElementById('stepDots');
+  const n = circuitGates.length;
+  container.innerHTML = Array.from({length: Math.min(n,12)}, (_,i) =>
+    `<div class="step-dot ${i<currentStep?'done':i===currentStep?'active':''}"></div>`
+  ).join('');
+  document.getElementById('stepLabel').textContent = `Step ${currentStep} / ${n}`;
+}
+
+// ─── Matrix Preview ──────────────────────────────────────
+
+const MATRIX_STRINGS = {
+  H:    '[ 1/√2  1/√2 ]\n[ 1/√2 -1/√2 ]',
+  X:    '[ 0  1 ]\n[ 1  0 ]',
+  Y:    '[  0  -i ]\n[  i   0 ]',
+  Z:    '[ 1   0 ]\n[ 0  -1 ]',
+  S:    '[ 1  0 ]\n[ 0  i ]',
+  T:    '[ 1    0      ]\n[ 0  e^(iπ/4) ]',
+  Rx:   '[ cos(θ/2)   -i·sin(θ/2) ]\n[ -i·sin(θ/2)  cos(θ/2) ]',
+  Ry:   '[ cos(θ/2)  -sin(θ/2) ]\n[ sin(θ/2)   cos(θ/2) ]',
+  Rz:   '[ e^(-iθ/2)     0    ]\n[     0     e^(iθ/2) ]',
+  CNOT: '[ 1 0 0 0 ]\n[ 0 1 0 0 ]\n[ 0 0 0 1 ]\n[ 0 0 1 0 ]',
+  CZ:   '[ 1 0 0  0 ]\n[ 0 1 0  0 ]\n[ 0 0 1  0 ]\n[ 0 0 0 -1 ]',
+  SWAP: '[ 1 0 0 0 ]\n[ 0 0 1 0 ]\n[ 0 1 0 0 ]\n[ 0 0 0 1 ]',
+};
+
+function updateMatrixPreview(name) {
+  const el = document.getElementById('matrixPreview');
+  el.textContent = MATRIX_STRINGS[name] || 'Matrix not available.';
+}
+
+// ─── Circuit Wire Renderer ───────────────────────────────
+
+function renderCircuitWires() {
+  const wire0 = document.getElementById('wire0');
+  const wire1 = document.getElementById('wire1');
+  // Remove old chips
+  wire0.querySelectorAll('.circuit-gate-chip').forEach(e=>e.remove());
+  wire1.querySelectorAll('.circuit-gate-chip').forEach(e=>e.remove());
+
+  const twoQ = ['CNOT','CZ','SWAP'];
+  circuitGates.forEach((g,i) => {
+    const chip0 = document.createElement('span');
+    chip0.className = 'circuit-gate-chip';
+    chip0.textContent = twoQ.includes(g.gate) ? '●' : g.gate;
+    if (['Rx','Ry','Rz'].includes(g.gate)) chip0.classList.add('violet-chip');
+    if (twoQ.includes(g.gate)) chip0.classList.add('teal-chip');
+    chip0.onclick = () => removeGateAt(i);
+    chip0.title = 'Click to remove';
+    wire0.appendChild(chip0);
+
+    if (twoQ.includes(g.gate)) {
+      const chip1 = document.createElement('span');
+      chip1.className = 'circuit-gate-chip teal-chip';
+      chip1.textContent = g.gate === 'CNOT' ? '⊕' : g.gate;
+      wire1.appendChild(chip1);
+    }
+  });
+}
+
+function removeGateAt(idx) {
+  // Recompute state from scratch
+  const kept = circuitGates.filter((_,i) => i !== idx);
+  state = [c(1),c(0),c(0),c(0)];
+  stateHistory = [];
+  circuitGates = [];
+  kept.forEach(g => {
+    const gname = g.gate;
+    let newSt;
+    if (gname==='CNOT') newSt = applyCNOT(state);
+    else if (gname==='CZ') newSt = applyCZ(state);
+    else if (gname==='SWAP') newSt = applySWAP(state);
+    else {
+      let mat;
+      if (gname==='Rx') mat = rxGate(theta);
+      else if (gname==='Ry') mat = ryGate(theta);
+      else if (gname==='Rz') mat = rzGate(theta);
+      else mat = GATES[gname];
+      newSt = applySingleQubit(state, mat, 0);
+    }
+    stateHistory.push([...state]);
+    state = newSt;
+    circuitGates.push(g);
+  });
+  renderCircuitWires();
+  updateAll();
+  document.getElementById('gateLog').innerHTML = '';
+  circuitGates.forEach(g => addToGateLog(g.gate));
+}
+
+// ─── Preset circuits ─────────────────────────────────────
+
+function loadPreset(name) {
+  resetState();
+  const presets = {
+    bell: ['H','CNOT'],
+    ghz: ['H','CNOT'],
+    qft2: ['H','S','SWAP','H'],
+    superpos: ['H','H'],
+  };
+  (presets[name]||[]).forEach(g => applyGate(g));
+}
+
+// ─── Animation playback ───────────────────────────────────
+
+function togglePlay() {
+  isPlaying = !isPlaying;
+  const btn = document.getElementById('playBtn');
+  if (isPlaying) {
+    btn.textContent = '⏸ Pause';
+    btn.classList.add('playing');
+    playInterval = setInterval(() => {
+      if (currentStep >= circuitGates.length) {
+        togglePlay();
+        return;
+      }
+      currentStep++;
+      updateStepDots();
+      // Visual highlight
+      drawBloch();
+    }, 700);
+  } else {
+    btn.textContent = '▶ Play';
+    btn.classList.remove('playing');
+    clearInterval(playInterval);
+  }
+}
+
+function stepForward() {
+  if (currentStep < circuitGates.length) currentStep++;
+  updateStepDots();
+}
+
+function stepBack() {
+  if (currentStep > 0) currentStep--;
+  updateStepDots();
+}
+
+// ─── Custom rotation ─────────────────────────────────────
+
+function applyCustomRotation() {
+  const mat = [
+    cmul(cexp(-phi/2), c(Math.cos(theta2/2))),
+    cmul(cexp(-phi/2), c(-Math.sin(theta2/2))),
+    cmul(cexp(phi/2), c(Math.sin(theta2/2))),
+    cmul(cexp(phi/2), c(Math.cos(theta2/2))),
+  ];
+  stateHistory.push([...state]);
+  state = applySingleQubit(state, mat, 0);
+  circuitGates.push({gate:'U(θ,φ)', qubit:0, step:circuitGates.length});
+  updateAll();
+  renderCircuitWires();
+  addToGateLog('U(θ,φ)');
+}
+
+function updateTheta(val) {
+  theta = val / 100;
+  const frac = theta/Math.PI;
+  document.getElementById('thetaVal').textContent = frac.toFixed(2)+'π';
+}
+
+function updatePhi(val) {
+  phi = val / 100;
+  const frac = phi/Math.PI;
+  document.getElementById('phiVal').textContent = frac.toFixed(2)+'π';
+}
+
+function updateTheta2(val) {
+  theta2 = val / 100;
+  const frac = theta2/Math.PI;
+  document.getElementById('theta2Val').textContent = frac.toFixed(2)+'π';
+}
+
+// ─── Tab switching ────────────────────────────────────────
+
+function switchTab(name, el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.view-pane').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('pane-'+name).classList.add('active');
+  if (name==='evolution') { updateEvolutionCanvas(); updateFidelityCanvas(); }
+  if (name==='algo') drawAlgoCircuit(currentAlgo);
+}
+
+// ─── Algorithm circuits ───────────────────────────────────
+
+const algoDescs = {
+  deutsch: "Deutsch's algorithm determines if f:{0,1}→{0,1} is constant or balanced with a single quantum query — exponential speedup over classical.",
+  grover: "Grover's algorithm searches an unsorted database of N items in O(√N) queries, quadratic speedup over classical O(N).",
+  qft: "Quantum Fourier Transform maps |x⟩ → Σ e^(2πixy/N)|y⟩, used as a subroutine in phase estimation and Shor's algorithm.",
+  qpe: "Quantum Phase Estimation estimates eigenvalue e^(2πiφ) of unitary U, used in QPE simulations and factoring algorithms.",
+  teleport: "Quantum teleportation transmits a qubit state using one ebit of entanglement and 2 classical bits, no information travels faster than light.",
+};
+
+function selectAlgo(name, btn) {
+  currentAlgo = name;
+  document.querySelectorAll('#algoList .algo-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('algoDescText').textContent = algoDescs[name];
+  drawAlgoCircuit(name);
+}
+
+function drawAlgoCircuit(name) {
+  const canvas = document.getElementById('algoCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0,0,W,H);
+
+  ctx.fillStyle = 'rgba(10,16,32,0)';
+  ctx.fillRect(0,0,W,H);
+
+  const circuits = {
+    deutsch: [
+      { label:'q₀', gates:[{name:'H',x:120},{name:'Uf',x:230,span:true},{name:'H',x:340},{name:'M',x:450}] },
+      { label:'q₁', gates:[{name:'X',x:60},{name:'H',x:120},{name:'',x:230,ctrl:true}] },
+    ],
+    grover: [
+      { label:'q₀', gates:[{name:'H',x:80},{name:'Uf',x:190,span:true},{name:'H',x:300},{name:'2|0⟩-I',x:370,wide:true},{name:'H',x:460},{name:'M',x:540}] },
+      { label:'q₁', gates:[{name:'H',x:80},{name:'',x:190,ctrl:true}] },
+    ],
+    qft: [
+      { label:'q₀', gates:[{name:'H',x:80},{name:'R₂',x:190,ctrl:true},{name:'SWAP',x:320,wide:true}] },
+      { label:'q₁', gates:[{name:'',x:190,ctrl:true},{name:'H',x:260},{name:'SWAP',x:320,ctrl:true}] },
+    ],
+    qpe: [
+      { label:'q₀', gates:[{name:'H',x:80},{name:'Cᵤ',x:190,wide:true},{name:'QFT†',x:320,wide:true},{name:'M',x:450}] },
+      { label:'|u⟩', gates:[{name:'',x:190,ctrl:true}] },
+    ],
+    teleport: [
+      { label:'|ψ⟩', gates:[{name:'CNOT',x:220,span:true},{name:'H',x:310},{name:'M',x:410},{name:'M',x:470}] },
+      { label:'e₀',  gates:[{name:'H',x:80},{name:'',x:220,ctrl:true}] },
+      { label:'e₁',  gates:[{name:'',x:80,ctrl:true},{name:'X',x:410,cond:true},{name:'Z',x:470,cond:true}] },
+    ],
+  };
+
+  const circuit = circuits[name] || circuits.deutsch;
+  const colors = ['#00e5ff','#b06eff','#00ffc8'];
+  const yStart = name==='teleport' ? 40 : 60;
+  const yGap = name==='teleport' ? 60 : 80;
+
+  circuit.forEach((wire, wi) => {
+    const y = yStart + wi*yGap;
+    // Wire label
+    ctx.fillStyle = colors[wi] || '#6b7a99';
+    ctx.font = '11px Space Mono';
+    ctx.textAlign = 'right';
+    ctx.fillText(wire.label, 45, y+4);
+
+    // Wire line
+    ctx.beginPath(); ctx.moveTo(50,y); ctx.lineTo(W-20,y);
+    ctx.strokeStyle = (colors[wi]||'#243060')+'44';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Gates
+    wire.gates.forEach(g => {
+      if (!g.name && g.ctrl) {
+        ctx.beginPath();
+        ctx.arc(g.x, y, 5, 0, Math.PI*2);
+        ctx.fillStyle = colors[wi]||'#00e5ff';
+        ctx.fill();
+        return;
+      }
+      if (!g.name) return;
+
+      const gw = g.wide ? 58 : g.name.length > 1 ? 44 : 34;
+      const gh = 28;
+      const gx = g.x - gw/2;
+      const gy = y - gh/2;
+
+      // Vertical control line for CNOT/SWAP
+      if (g.span && wi===0 && circuit[1]) {
+        const y2 = yStart + 1*yGap;
+        ctx.beginPath();
+        ctx.moveTo(g.x, y); ctx.lineTo(g.x, y2);
+        ctx.strokeStyle = (colors[1]||'#00ffc8')+'88';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3,3]); ctx.stroke(); ctx.setLineDash([]);
+      }
+
+      const fillCol = g.name==='M' ? 'rgba(255,77,216,0.15)' : `rgba(${wi===0?'0,229,255':wi===1?'176,110,255':'0,255,200'},0.1)`;
+      const strokeCol = g.name==='M' ? '#ff4dd8' : colors[wi]||'#00e5ff';
+
+      ctx.fillStyle = fillCol;
+      ctx.strokeStyle = strokeCol;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(gx, gy, gw, gh, 4);
+      ctx.fill(); ctx.stroke();
+
+      ctx.fillStyle = strokeCol;
+      ctx.font = g.wide ? '9px Space Mono' : '11px Space Mono';
+      ctx.textAlign = 'center';
+      ctx.fillText(g.name, g.x, y+4);
+    });
+  });
+
+  // Title
+  ctx.fillStyle = 'rgba(107,122,153,0.6)';
+  ctx.font = '9px Space Mono';
+  ctx.textAlign = 'right';
+  ctx.fillText('quantum circuit', W-12, H-8);
+}
+
+// ─── Run Circuit (animation) ─────────────────────────────
+
+function runCircuit() {
+  if (circuitGates.length === 0) {
+    // Apply a demo sequence
+    ['H','CNOT'].forEach(g => applyGate(g));
+    return;
+  }
+  // Replay the circuit with visual steps
+  const saved = circuitGates.map(g=>g.gate);
+  resetState();
+  let i = 0;
+  const run = setInterval(() => {
+    if (i >= saved.length) { clearInterval(run); return; }
+    applyGate(saved[i++]);
+  }, 500);
+}
+
+// ═══════════════════════════════════════════════════════
+//  HYBRID QUANTUM-CLASSICAL RUNNER
+// ═══════════════════════════════════════════════════════
+
+let currentHybridAlgo = 'vqe';
+let hybridMetrics = {classicalOps: 0, quantumGates: 0, execTime: 0, optLevel: 0};
+
+function selectHybridAlgo(name, btn) {
+  currentHybridAlgo = name;
+  document.querySelectorAll('#pane-hybrid .algo-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  drawHybridFlow();
+}
+
+function drawHybridFlow() {
+  const canvas = document.getElementById('hybridFlowCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0,0,W,H);
+
+  // Background
+  ctx.fillStyle = 'rgba(10,16,32,0.5)';
+  ctx.fillRect(0,0,W,H);
+
+  // Flow diagram based on algorithm
+  const flows = {
+    vqe: {
+      classical: ['Input Data', 'Ansatz', 'Optimize'],
+      quantum: ['Prepare', 'Evolve', 'Measure'],
+      description: 'Variational Quantum Eigensolver'
+    },
+    qaoa: {
+      classical: ['Problem Encode', 'Params Init', 'Gradient'],
+      quantum: ['Circuit', 'Execute', 'Evaluate'],
+      description: 'Quantum Approximate Optimization'
+    },
+    qcnn: {
+      classical: ['Preprocess', 'Encode', 'Classify'],
+      quantum: ['Conv Layer', 'Pool', 'Output'],
+      description: 'Quantum CNN'
+    },
+    ansatz: {
+      classical: ['Random Init', 'Backprop', 'Update'],
+      quantum: ['Ansatz Q', 'Measure', 'Feedback'],
+      description: 'Ansatz Training'
+    }
+  };
+
+  const flow = flows[currentHybridAlgo] || flows.vqe;
+  const y = H/2;
+  let x = 40;
+
+  ctx.fillStyle = 'var(--white)';
+  ctx.font = 'bold 11px Outfit';
+  ctx.fillText(flow.description, 20, 20);
+
+  // Draw classical phase
+  ctx.fillStyle = 'rgba(0,229,255,0.15)';
+  ctx.strokeStyle = 'var(--cyan)';
+  ctx.lineWidth = 2;
+  ctx.fillRect(30, y-50, 280, 100);
+  ctx.strokeRect(30, y-50, 280, 100);
+  ctx.fillStyle = 'var(--cyan)';
+  ctx.font = 'bold 10px Space Mono';
+  ctx.fillText('CLASSICAL PHASE', 50, y-30);
+
+  // Classical steps
+  flow.classical.forEach((step, i) => {
+    ctx.fillStyle = 'rgba(0,229,255,0.2)';
+    ctx.fillRect(60+i*65, y-15, 50, 30);
+    ctx.strokeStyle = 'var(--cyan)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(60+i*65, y-15, 50, 30);
+    ctx.fillStyle = 'var(--white)';
+    ctx.font = '8px Outfit';
+    ctx.textAlign = 'center';
+    ctx.fillText(step, 85+i*65, y+5);
+  });
+
+  // Arrow
+  ctx.fillStyle = 'var(--teal)';
+  ctx.font = 'bold 16px Outfit';
+  ctx.textAlign = 'center';
+  ctx.fillText('→', W/2, y+5);
+
+  // Quantum phase
+  ctx.fillStyle = 'rgba(0,255,200,0.15)';
+  ctx.strokeStyle = 'var(--teal)';
+  ctx.lineWidth = 2;
+  ctx.fillRect(W-310, y-50, 280, 100);
+  ctx.strokeRect(W-310, y-50, 280, 100);
+  ctx.fillStyle = 'var(--teal)';
+  ctx.font = 'bold 10px Space Mono';
+  ctx.fillText('QUANTUM PHASE', W-290, y-30);
+
+  // Quantum steps
+  flow.quantum.forEach((step, i) => {
+    ctx.fillStyle = 'rgba(0,255,200,0.2)';
+    ctx.fillRect(W-280+i*65, y-15, 50, 30);
+    ctx.strokeStyle = 'var(--teal)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(W-280+i*65, y-15, 50, 30);
+    ctx.fillStyle = 'var(--white)';
+    ctx.font = '8px Outfit';
+    ctx.textAlign = 'center';
+    ctx.fillText(step, W-255+i*65, y+5);
+  });
+
+  // Feedback arrow
+  ctx.strokeStyle = 'rgba(255,209,102,0.6)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([5,5]);
+  ctx.beginPath();
+  ctx.arc(W/2, y+80, 150, 0.5, 2.6, true);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function runHybridAlgorithm() {
+  const startTime = performance.now();
+  hybridMetrics.classicalOps = Math.floor(Math.random()*50) + 20;
+  hybridMetrics.quantumGates = circuitGates.length || 4;
+  hybridMetrics.optLevel = Math.floor(Math.random()*80) + 20;
+  
+  // Simulate classical phase
+  document.getElementById('classicalOps').textContent = 
+    `${hybridMetrics.classicalOps} operations executed`;
+  
+  // Run quantum phase
+  if (circuitGates.length === 0) {
+    ['H','CNOT'].forEach(g => applyGate(g));
+  }
+  
+  document.getElementById('quantumOps').textContent = 
+    `${hybridMetrics.quantumGates} gates applied`;
+
+  const endTime = performance.now();
+  hybridMetrics.execTime = Math.round(endTime - startTime);
+
+  // Update metrics
+  document.getElementById('classicalCount').textContent = hybridMetrics.classicalOps;
+  document.getElementById('quantumCount').textContent = hybridMetrics.quantumGates;
+  document.getElementById('execTime').textContent = hybridMetrics.execTime + 'ms';
+  document.getElementById('optLevel').textContent = hybridMetrics.optLevel + '%';
+
+  drawHybridFlow();
+}
+
+// ═══════════════════════════════════════════════════════
+//  QUANTUM MACHINE LEARNING STUDIO
+// ═══════════════════════════════════════════════════════
+
+let currentQMLModel = 'qnn';
+let qmlState = {
+  inputSize: 4, hiddenSize: 8, outputSize: 2,
+  weights: [], bias: [],
+  epoch: 0, maxEpochs: 100, loss: 1.0, accuracy: 0
+};
+
+function initQMLModel() {
+  // Initialize weights
+  qmlState.weights = Array(qmlState.inputSize * qmlState.hiddenSize).fill(0)
+    .map(() => (Math.random() - 0.5) * 2);
+  qmlState.bias = Array(qmlState.outputSize).fill(0.1);
+}
+
+function selectQMLModel(name, btn) {
+  currentQMLModel = name;
+  document.querySelectorAll('#pane-qml .algo-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  
+  const topologies = {
+    qnn: 'Input Qubits: 4<br>Hidden Layers: 2<br>Output Qubits: 2',
+    qcnn: 'Input: 8x8<br>Conv Layers: 3<br>Pooling: 2',
+    qgan: 'Generator: 6→8<br>Discriminator: 8→1<br>Latent: 4D',
+    qsvm: 'Feature Map: 6<br>Kernel Qubits: 4<br>SVM Kernel: RBF'
+  };
+  
+  document.getElementById('qmlTopology').innerHTML = topologies[name] || topologies.qnn;
+  initQMLModel();
+  drawQMLNetwork();
+}
+
+function drawQMLNetwork() {
+  const canvas = document.getElementById('qmlCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0,0,W,H);
+
+  // Gradient background
+  const grad = ctx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0, 'rgba(176,110,255,0.05)');
+  grad.addColorStop(1, 'rgba(0,255,200,0.05)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0,0,W,H);
+
+  const models = {
+    qnn: { layers: [4, 8, 8, 2], colors: ['var(--cyan)', 'var(--violet)', 'var(--teal)', 'var(--pink)'] },
+    qcnn: { layers: [16, 12, 8, 4], colors: ['var(--cyan)', 'var(--violet)', 'var(--teal)', 'var(--gold)'] },
+    qgan: { layers: [4, 6, 8, 4], colors: ['var(--cyan)', 'var(--pink)', 'var(--teal)', 'var(--violet)'] },
+    qsvm: { layers: [6, 8, 6, 2], colors: ['var(--cyan)', 'var(--teal)', 'var(--violet)', 'var(--pink)'] }
+  };
+
+  const model = models[currentQMLModel] || models.qnn;
+  const numLayers = model.layers.length;
+  const layerSpacing = (W - 80) / (numLayers - 1);
+
+  // Draw connections
+  ctx.strokeStyle = 'rgba(0,229,255,0.2)';
+  ctx.lineWidth = 1;
+  for (let l = 0; l < numLayers - 1; l++) {
+    const x1 = 40 + l * layerSpacing;
+    const y1Spacing = (H - 80) / (model.layers[l] - 1 || 1);
+    const x2 = 40 + (l + 1) * layerSpacing;
+    const y2Spacing = (H - 80) / (model.layers[l + 1] - 1 || 1);
+
+    for (let i = 0; i < model.layers[l]; i++) {
+      for (let j = 0; j < Math.min(3, model.layers[l+1]); j++) {
+        const y1 = 40 + i * y1Spacing;
+        const y2 = 40 + j * y2Spacing;
+        ctx.beginPath();
+        ctx.moveTo(x1 + 15, y1);
+        ctx.lineTo(x2 - 15, y2);
+        ctx.stroke();
+      }
+    }
+  }
+
+  // Draw neurons
+  for (let l = 0; l < numLayers; l++) {
+    const x = 40 + l * layerSpacing;
+    const ySpacing = (H - 80) / (model.layers[l] - 1 || 1);
+    ctx.fillStyle = model.colors[l] || 'var(--cyan)';
+
+    for (let i = 0; i < model.layers[l]; i++) {
+      const y = 40 + i * ySpacing;
+      ctx.beginPath();
+      ctx.arc(x, y, 8, 0, Math.PI * 2);
+      ctx.fill();
+      
+      // Glow effect
+      ctx.strokeStyle = model.colors[l] + '80';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    // Layer label
+    ctx.fillStyle = 'rgba(107,122,153,0.8)';
+    ctx.font = '9px Space Mono';
+    ctx.textAlign = 'center';
+    const layerName = ['Input', 'Hidden 1', 'Hidden 2', 'Output'][l] || `L${l}`;
+    ctx.fillText(layerName, x, H - 10);
+  }
+}
+
+function trainQMLModel() {
+  const maxIter = 20;
+  let iteration = 0;
+  
+  const trainStep = setInterval(() => {
+    qmlState.epoch++;
+    qmlState.loss = Math.max(0.01, qmlState.loss * 0.92 + Math.random() * 0.05);
+    qmlState.accuracy = Math.min(99, (1 - qmlState.loss) * 100);
+
+    document.getElementById('qmlEpoch').textContent = qmlState.epoch;
+    document.getElementById('qmlLoss').textContent = qmlState.loss.toFixed(4);
+    document.getElementById('qmlAcc').textContent = Math.round(qmlState.accuracy) + '%';
+
+    updateQMLHeatmap();
+    drawQMLNetwork();
+
+    iteration++;
+    if (iteration >= maxIter) {
+      clearInterval(trainStep);
+      alert('Training complete! Final Loss: ' + qmlState.loss.toFixed(4) + 
+            ', Accuracy: ' + Math.round(qmlState.accuracy) + '%');
+    }
+  }, 300);
+}
+
+function visualizeQMLWeights() {
+  const canvas = document.getElementById('qmlHeatmapCanvas');
+  updateQMLHeatmap();
+  alert('Weight visualization updated. Check the Layer Heatmap below.');
+}
+
+function updateQMLHeatmap() {
+  const canvas = document.getElementById('qmlHeatmapCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0,0,W,H);
+
+  // Draw heatmap
+  const cellW = W / qmlState.inputSize;
+  const cellH = H / 3;
+
+  for (let i = 0; i < qmlState.inputSize; i++) {
+    for (let j = 0; j < 3; j++) {
+      const val = Math.abs(qmlState.weights[i * qmlState.inputSize + j] || 0);
+      const hue = (1 - val) * 240; // 0=red (high), 240=blue (low)
+      const sat = Math.min(100, 50 + val * 50);
+      const light = Math.min(50, 30 + val * 20);
+      ctx.fillStyle = `hsl(${hue}, ${sat}%, ${light}%)`;
+      ctx.fillRect(i * cellW, j * cellH, cellW, cellH);
+      
+      // Border
+      ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(i * cellW, j * cellH, cellW, cellH);
+    }
+  }
+
+  // Legend
+  ctx.fillStyle = 'rgba(255,255,255,0.6)';
+  ctx.font = '9px Space Mono';
+  ctx.fillText('High Weight', 10, H + 12);
+  ctx.fillStyle = 'rgba(0,255,200,0.6)';
+  ctx.fillText('Low Weight', W - 80, H + 12);
+}
+
+function updateQMLViz() {
+  drawQMLNetwork();
+  const showLabels = document.getElementById('showLayerLabels')?.checked;
+  const showWeights = document.getElementById('showWeightValues')?.checked;
+  const animate = document.getElementById('animateFlow')?.checked;
+  
+  if (animate) {
+    // Add pulsing animation to neurons
+    const canvas = document.getElementById('qmlCanvas');
+    if (canvas) {
+      canvas.style.animation = 'pulse-glow 0.8s infinite';
+    }
+  }
+}
+
+// ─── Init ────────────────────────────────────────────────
+
+function init() {
+  updateAll();
+  renderCircuitWires();
+  drawBloch();
+  drawAlgoCircuit(currentAlgo);
+  selectQMLModel('qnn', document.querySelector('#pane-qml .algo-btn'));
+  drawHybridFlow();
+
+  // Auto-rotate bloch sphere slowly when idle
+  let autoRotate = true;
+  blochCanvas.addEventListener('mousedown', () => autoRotate = false);
+  setTimeout(() => {
+    function autoSpin() {
+      if (!blochDragging && autoRotate) blochRotY += 0.003;
+      drawBloch();
+      requestAnimationFrame(autoSpin);
+    }
+    autoSpin();
+  }, 100);
+}
+
+init();
+</script>
+
+<!-- Profile Modal -->
+<div id="profileModal" class="profile-modal">
+  <div class="profile-modal-content">
+    <div class="profile-modal-header">
+      <h2>User Profile</h2>
+      <button class="close-modal" onclick="closeProfileModal()">&times;</button>
+    </div>
+    <div class="profile-modal-body">
+      <div class="profile-info">
+        <div class="profile-field">
+          <label>Name:</label>
+          <span id="profileName">-</span>
+        </div>
+        <div class="profile-field">
+          <label>Email:</label>
+          <span id="profileEmail">-</span>
+        </div>
+        <div class="profile-field">
+          <label>Member Since:</label>
+          <span id="profileMemberSince">-</span>
+        </div>
+      </div>
+    </div>
+    <div class="profile-modal-footer">
+      <button class="btn-close" onclick="closeProfileModal()">Close</button>
+    </div>
+  </div>
+</div>
+
+<style>
+  /* Profile Modal Styles */
+  .profile-modal {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.7);
+    z-index: 1000;
+    backdrop-filter: blur(4px);
+  }
+
+  .profile-modal.show {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .profile-modal-content {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 0 40px rgba(0, 229, 255, 0.2);
+    max-width: 400px;
+    width: 90%;
+    animation: slideIn 0.3s ease-out;
+  }
+
+  @keyframes slideIn {
+    from {
+      opacity: 0;
+      transform: translateY(-20px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .profile-modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .profile-modal-header h2 {
+    color: var(--cyan);
+    font-size: 1.3rem;
+    margin: 0;
+  }
+
+  .close-modal {
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-size: 1.8rem;
+    cursor: pointer;
+    transition: color 0.2s;
+    padding: 0;
+    width: 30px;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .close-modal:hover {
+    color: var(--white);
+  }
+
+  .profile-modal-body {
+    padding: 20px;
+  }
+
+  .profile-info {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+  }
+
+  .profile-field {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px;
+    background: rgba(0, 229, 255, 0.05);
+    border-radius: 6px;
+    border: 1px solid var(--border);
+  }
+
+  .profile-field label {
+    color: var(--cyan);
+    font-weight: 600;
+    font-size: 0.9rem;
+  }
+
+  .profile-field span {
+    color: var(--white);
+    font-size: 0.9rem;
+  }
+
+  .profile-modal-footer {
+    padding: 20px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+  }
+
+  .btn-close {
+    padding: 10px 24px;
+    background: rgba(0, 229, 255, 0.1);
+    border: 1px solid var(--cyan);
+    color: var(--cyan);
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: 600;
+    transition: all 0.2s;
+    font-family: 'Outfit', sans-serif;
+  }
+
+  .btn-close:hover {
+    background: rgba(0, 229, 255, 0.2);
+    box-shadow: var(--glow-cyan);
+  }
+</style>
+
+<script>
+  // Profile modal functions
+  function showProfileModal() {
+      const currentUser = JSON.parse(localStorage.getItem('currentUser'));
+      const users = JSON.parse(localStorage.getItem('users') || '[]');
+      const fullUser = users.find(u => u.id === currentUser.id);
+      
+      if (!fullUser) {
+          console.error('User not found');
+          return;
+      }
+      
+      document.getElementById('profileName').textContent = fullUser.name;
+      document.getElementById('profileEmail').textContent = fullUser.email;
+      const memberDate = new Date(fullUser.createdAt);
+      document.getElementById('profileMemberSince').textContent = memberDate.toLocaleDateString();
+      
+      const modal = document.getElementById('profileModal');
+      modal.classList.add('show');
+  }
+
+  function closeProfileModal() {
+      const modal = document.getElementById('profileModal');
+      modal.classList.remove('show');
+  }
+
+  window.onclick = function(event) {
+      const modal = document.getElementById('profileModal');
+      if (event.target === modal) {
+          modal.classList.remove('show');
+      }
+  }
+
+  // Handle logout
+  function handleLogout() {
+      localStorage.removeItem('currentUser');
+      localStorage.removeItem('rememberEmail');
+      setTimeout(() => {
+          window.location.href = 'index.html';
+      }, 100);
+      return false;
+  }
+</script>
+</body>
+</html>

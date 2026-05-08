@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QuantumViz — Quantum Visual Simulator | Login</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/login.css">
+</head>
+<body>
+    <div class="login-container">
+        <div class="login-card">
+            <div class="login-header">
+                <div class="logo-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="#00e5ff" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"/>
+                        <ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(45 12 12)"/>
+                        <circle cx="12" cy="12" r="2" fill="#00e5ff"/>
+                    </svg>
+                </div>
+                <h1>Quantum<span>Viz</span></h1>
+                <p class="subtitle">Advanced Quantum Computing Simulator</p>
+            </div>
+
+            <div class="tab-container">
+                <button class="tab-btn active" onclick="switchAuthTab('login', this)">Sign In</button>
+                <button class="tab-btn" onclick="switchAuthTab('register', this)">Create Account</button>
+            </div>
+
+            <!-- Login Form -->
+            <form id="loginForm" class="auth-form active" onsubmit="handleLogin(event)">
+                <div class="form-group">
+                    <label for="loginEmail">Email Address</label>
+                    <input type="email" id="loginEmail" name="email" required placeholder="you@example.com">
+                </div>
+                <div class="form-group">
+                    <label for="loginPassword">Password</label>
+                    <input type="password" id="loginPassword" name="password" required placeholder="••••••••">
+                </div>
+                <div class="form-options">
+                    <label class="remember-me">
+                        <input type="checkbox" id="rememberMe"> Remember me
+                    </label>
+                    <a href="#" class="forgot-password">Forgot password?</a>
+                </div>
+                <button type="submit" class="submit-btn">Sign In</button>
+                <div id="loginError" class="error-message"></div>
+            </form>
+
+            <!-- Register Form -->
+            <form id="registerForm" class="auth-form" onsubmit="handleRegister(event)">
+                <div class="form-group">
+                    <label for="regName">Full Name</label>
+                    <input type="text" id="regName" name="name" required placeholder="John Doe">
+                </div>
+                <div class="form-group">
+                    <label for="regEmail">Email Address</label>
+                    <input type="email" id="regEmail" name="email" required placeholder="you@example.com">
+                </div>
+                <div class="form-group">
+                    <label for="regPassword">Password</label>
+                    <input type="password" id="regPassword" name="password" required placeholder="••••••••">
+                </div>
+                <div class="form-group">
+                    <label for="regConfirmPassword">Confirm Password</label>
+                    <input type="password" id="regConfirmPassword" name="confirmPassword" required placeholder="••••••••">
+                </div>
+                <div class="form-options">
+                    <label class="terms-agree">
+                        <input type="checkbox" required> I agree to the Terms of Service
+                    </label>
+                </div>
+                <button type="submit" class="submit-btn">Create Account</button>
+                <div id="registerError" class="error-message"></div>
+            </form>
+
+            <!-- Demo Account Info -->
+            <div class="demo-info">
+                <p><strong>Demo Credentials:</strong></p>
+                <p>Email: <code>demo@quantumviz.com</code></p>
+                <p>Password: <code>demo123</code></p>
+            </div>
+        </div>
+
+        <!-- Background elements -->
+        <div class="auth-bg">
+            <div class="particle"></div>
+            <div class="particle"></div>
+            <div class="particle"></div>
+            <div class="particle"></div>
+            <div class="particle"></div>
+        </div>
+    </div>
+
+    <script src="js/auth.js"></script>
+</body>
+</html>
